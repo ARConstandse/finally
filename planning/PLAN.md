@@ -454,3 +454,63 @@ The container is designed to deploy to AWS App Runner, Render, or any container 
 - Portfolio visualization: heatmap renders with correct colors, P&L chart has data points
 - AI chat (mocked): send a message, receive a response, trade execution appears inline
 - SSE resilience: disconnect and verify reconnection
+
+---
+
+## 13. Review Notes
+
+### Questions & Clarifications
+
+**Market Data / SSE**
+
+1. **Dynamic watchlist and SSE**: The SSE stream pushes updates for "all tickers known to the system." If the user adds or removes a ticker while connected, does the stream update automatically, or must the client reconnect? This should be specified so the frontend and backend engineers align.
+
+2. **Daily change % source**: The watchlist panel shows "daily change %" but the simulator starts fresh on each boot with seed prices. Does "daily" mean change since the seed price at process start, or change since page load? The backend needs to decide what it exposes in the SSE event or via `GET /api/watchlist`.
+
+3. **Simulator + Massive polling cadence mismatch**: The Massive free tier updates every 15 seconds, but the SSE stream cadences at ~500ms. The SSE will push repeated stale data between polls. Is this acceptable (prices just don't change often), or should the SSE cadence back off when using the real API?
+
+4. **New ticker in simulator**: When a user adds a ticker not in the default 10 to their watchlist, how does the simulator pick it up? Does it start simulating it from a default seed price? This flow needs to be defined.
+
+**API Gaps**
+
+5. **Chat history on load**: There is no `GET /api/chat` endpoint. How does the frontend load previous conversation messages on page refresh? Either add a `GET /api/chat/history` endpoint or explicitly document that chat history is session-only.
+
+6. **Price history for main chart**: The main chart shows "price over time" for the selected ticker, but there is no history endpoint for individual tickers. Is this data accumulated purely from the SSE stream on the frontend (lost on refresh), or is there a planned endpoint?
+
+7. **Price lookup for non-watchlist tickers**: The trade bar lets users type any ticker. If the ticker is not on the watchlist, the frontend has no price. Should `GET /api/watchlist` or a new `GET /api/price/{ticker}` return the current price for any ticker?
+
+**LLM**
+
+8. **Model availability on Cerebras**: Section 9 specifies the model `openrouter/openai/gpt-oss-120b` with Cerebras as the inference provider, but the model name suggests an OpenAI model. Is this model actually available on Cerebras via OpenRouter? The cerebras-inference skill should be consulted to confirm the correct model ID.
+
+9. **Conversation window size**: "Recent conversation history" is undefined. An unbounded history will eventually overflow the model's context window. A concrete limit (e.g., last 20 messages) should be specified.
+
+10. **Malformed LLM response handling**: The testing section mentions "graceful handling of malformed responses" but the spec doesn't define the fallback. Should the backend return the raw text as the `message` with empty `trades`/`watchlist_changes`, or return an error status?
+
+11. **Watchlist remove in structured output**: The example schema shows `"action": "add"` but never shows `"action": "remove"`. Confirm the full set of valid action values (`"add"` | `"remove"`) is documented for implementers.
+
+**Database**
+
+12. **Zero-quantity positions**: After selling all shares of a ticker, should the `positions` row be deleted or kept with `quantity=0`? The P&L and portfolio endpoints need consistent behavior here.
+
+13. **Lazy init detection**: The plan says initialization triggers "if the file doesn't exist or tables are missing." The simplest implementation is `CREATE TABLE IF NOT EXISTS` on every startup — worth confirming this is the intended approach rather than checking table existence via `sqlite_master`.
+
+**Frontend**
+
+14. **Recharts is SVG, not canvas**: The Technical Notes say "Canvas-based charting library preferred (Lightweight Charts or Recharts)" but Recharts renders SVG. If canvas performance is important (it is for live-streaming price charts), Lightweight Charts (TradingView) is the correct choice. Recommend removing Recharts from the suggestion or clarifying that either is acceptable.
+
+15. **Trade bar validation feedback**: No UX behavior is specified for trade errors (insufficient cash, unknown ticker, invalid quantity). Should the trade bar show an inline error message, or is this left to the frontend engineer?
+
+---
+
+### Simplification Opportunities
+
+1. **`users_profile` table**: For a single-user app, this table is one row forever. The cash balance could be a row in a generic `settings` key-value table, or simply a constant queried with `WHERE id = 'default'`. Not a blocker, but worth acknowledging the table exists solely for future-proofing.
+
+2. **`portfolio_snapshots` background task**: The plan calls for snapshots every 30 seconds AND after every trade. The 30-second background poll adds implementation complexity (a second background task besides the market data one). If the P&L chart resolution of "every trade + page-load intervals" is acceptable, the periodic task can be dropped, simplifying the backend significantly. Consider making periodic snapshots a stretch goal.
+
+3. **`positions.id` UUID**: The positions table has a UUID primary key, but `(user_id, ticker)` is already unique. The UUID adds no query value in the single-user model. Could use `(user_id, ticker)` as composite PK, though keeping UUID maintains consistency with other tables.
+
+4. **SSE event shape**: The plan says each event includes "ticker, price, previous price, timestamp, and change direction." Change direction is derivable from price vs. previous price — omitting it reduces the surface area the backend must maintain without losing any frontend capability.
+
+5. **`docker-compose.yml`**: Listed as "optional convenience wrapper" alongside the start scripts. Two mechanisms that do the same thing can confuse students. Consider removing docker-compose.yml from the core deliverables and keeping only the scripts, or vice versa.

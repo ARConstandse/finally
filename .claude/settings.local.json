@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(gh pr *)",
+      "PowerShell(codex *)",
+      "Bash(dir C:\\\\Users\\\\ac_uz\\\\Documents\\\\Projects\\\\finally\\\\planning *)",
+      "Bash(dir C:\\\\Users\\\\ac_uz\\\\Documents\\\\Projects\\\\finally *)",
+      "Bash(dir C:\\\\Users\\\\ac_uz\\\\Documents\\\\Projects\\\\finally\\\\backend *)",
+      "Bash(dir C:\\\\Users\\\\ac_uz\\\\Documents\\\\Projects\\\\finally\\\\backend\\\\app *)",
+      "WebSearch",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:massive.com)",
+      "Bash(uv run *)",
+      "Bash(Get-ChildItem \"C:\\\\Users\\\\ac_uz\\\\Documents\\\\Projects\\\\finally\\\\planning\")",
+      "Bash(Select-Object Name, Length, LastWriteTime)",
+      "Bash(Format-Table -AutoSize)"
+    ]
+  }
+}

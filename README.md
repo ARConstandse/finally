@@ -1,62 +1,94 @@
 # FinAlly — AI Trading Workstation
 
-A visually stunning AI-powered trading workstation that streams live market data, simulates portfolio trading, and integrates an LLM chat assistant that can analyze positions and execute trades via natural language.
+An AI-powered trading workstation with live market data, a simulated portfolio, and an LLM chat assistant that can analyze positions and execute trades. Looks and feels like a Bloomberg terminal with an AI copilot.
 
-Built entirely by coding agents as a capstone project for an agentic AI coding course.
+> Built as a capstone project for an agentic AI coding course — the entire application is constructed by orchestrated AI coding agents.
 
-## Features
-
-- **Live price streaming** via SSE with green/red flash animations
-- **Simulated portfolio** — $10k virtual cash, market orders, instant fills
-- **Portfolio visualizations** — heatmap (treemap), P&L chart, positions table
-- **AI chat assistant** — analyzes holdings, suggests and auto-executes trades
-- **Watchlist management** — track tickers manually or via AI
-- **Dark terminal aesthetic** — Bloomberg-inspired, data-dense layout
-
-## Architecture
-
-Single Docker container serving everything on port 8000:
-
-- **Frontend**: Next.js (static export) with TypeScript and Tailwind CSS
-- **Backend**: FastAPI (Python/uv) with SSE streaming
-- **Database**: SQLite with lazy initialization
-- **AI**: LiteLLM → OpenRouter (Cerebras inference) with structured outputs
-- **Market data**: Built-in GBM simulator (default) or Massive API (optional)
+---
 
 ## Quick Start
 
 ```bash
-# Clone and configure
+# Copy and configure environment variables
 cp .env.example .env
-# Add your OPENROUTER_API_KEY to .env
+# Edit .env and add your OPENROUTER_API_KEY
 
-# Run with Docker
-docker build -t finally .
-docker run -v finally-data:/app/db -p 8000:8000 --env-file .env finally
+# macOS / Linux
+./scripts/start_mac.sh
 
-# Open http://localhost:8000
+# Windows (PowerShell)
+./scripts/start_windows.ps1
 ```
+
+Open [http://localhost:8000](http://localhost:8000). No login required — you start with $10,000 in virtual cash and a live watchlist of 10 tickers.
+
+---
+
+## Features
+
+- **Live price streaming** — prices flash green/red on every tick via SSE
+- **Sparkline charts** — mini price charts per ticker, accumulated from the live stream
+- **Simulated trading** — instant market orders, no fees, fractional shares supported
+- **Portfolio heatmap** — treemap sized by weight, colored by P&L
+- **P&L chart** — total portfolio value over time
+- **AI chat assistant** — natural language trading, portfolio analysis, watchlist management
+- **Dynamic watchlist** — add/remove tickers manually or via the AI
+
+---
 
 ## Environment Variables
 
 | Variable | Required | Description |
 |---|---|---|
-| `OPENROUTER_API_KEY` | Yes | OpenRouter API key for AI chat |
-| `MASSIVE_API_KEY` | No | Massive (Polygon.io) key for real market data; omit to use simulator |
-| `LLM_MOCK` | No | Set `true` for deterministic mock LLM responses (testing) |
+| `OPENROUTER_API_KEY` | Yes | OpenRouter API key for LLM chat |
+| `MASSIVE_API_KEY` | No | Polygon.io key for real market data (uses simulator if absent) |
+| `LLM_MOCK` | No | Set `true` for deterministic mock LLM responses (testing/CI) |
 
-## Project Structure
+---
+
+## Architecture
+
+Single Docker container on port 8000:
+
+- **Frontend** — Next.js (TypeScript), built as a static export, served by FastAPI
+- **Backend** — FastAPI (Python/uv), handles all API routes, SSE streaming, DB, and LLM calls
+- **Database** — SQLite, auto-initialized on first start, persisted via Docker volume
+- **Market data** — GBM simulator by default; Polygon.io REST polling when `MASSIVE_API_KEY` is set
+- **AI** — LiteLLM → OpenRouter (Cerebras inference), structured JSON outputs for trade execution
 
 ```
-finally/
-├── frontend/    # Next.js static export
-├── backend/     # FastAPI uv project
-├── planning/    # Project documentation and agent contracts
-├── test/        # Playwright E2E tests
-├── db/          # SQLite volume mount (runtime)
-└── scripts/     # Start/stop helpers
+GET /api/stream/prices    SSE — live price updates
+GET/POST /api/portfolio   Positions, cash, P&L, trade execution
+GET/POST /api/watchlist   Watchlist management
+POST /api/chat            AI assistant (message + auto-executed trades)
 ```
 
-## License
+---
 
-See [LICENSE](LICENSE).
+## Development
+
+```bash
+# Backend (Python/uv)
+cd backend
+uv sync
+uv run uvicorn app.main:app --reload --port 8000
+
+# Market data demo (terminal dashboard)
+uv run market_data_demo.py
+
+# Tests
+uv run pytest
+```
+
+```bash
+# Frontend (Next.js)
+cd frontend
+npm install
+npm run dev
+```
+
+---
+
+## Project Documentation
+
+See [`planning/PLAN.md`](planning/PLAN.md) for the full project specification, API reference, database schema, LLM integration details, and testing strategy.
